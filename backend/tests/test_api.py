@@ -270,3 +270,12 @@ async def test_city_transport_and_seasonal_endpoints(client: httpx.AsyncClient):
     se = await client.get("/api/v1/aqi/seasonal")
     assert se.status_code == 200
     assert len(se.json()["seasons"]) == 5
+
+
+async def test_spa_and_unknown_api_404(client: httpx.AsyncClient):
+    root = await client.get("/")
+    assert root.status_code == 200
+    assert "ClearAir AI India" in root.text
+
+    missing_api = await client.get("/api/v1/does-not-exist")
+    assert missing_api.status_code == 404
