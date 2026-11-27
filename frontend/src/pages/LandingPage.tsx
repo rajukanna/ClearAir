@@ -97,7 +97,7 @@ export function LandingPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h2 className="text-base font-bold">Indian Cities AQI Preview</h2>
-                    <p className="text-xs text-slate-400">Official CPCB National AQI Scale (IST)</p>
+                    <p className="text-xs text-slate-300">Official CPCB National AQI Scale (IST)</p>
                   </div>
                   <span className="rounded-full bg-[#BBE85D] px-2.5 py-1 text-[11px] font-bold text-slate-950">
                     {previews[0]?.data_mode ?? "CPCB"}
@@ -130,7 +130,7 @@ export function LandingPage() {
                             <span className="text-slate-300">
                               {meta.symbol} {c.category}
                             </span>
-                            <span className="text-slate-400">PM2.5: {c.pm25 ?? "N/A"}</span>
+                            <span className="text-slate-300">PM2.5: {c.pm25 ?? "N/A"}</span>
                           </div>
                         </button>
                       );

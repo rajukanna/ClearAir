@@ -127,7 +127,7 @@ export function AppLayout() {
               <div className="text-sm font-semibold text-white truncate">
                 {user ? user.full_name : "Indian Household"}
               </div>
-              <div className="text-xs text-slate-400 truncate">
+              <div className="text-xs text-slate-300 truncate">
                 {user ? user.email : currentCity ? `${currentCity.city}, ${currentCity.state}` : "Guest Explorer"}
               </div>
             </div>
@@ -369,6 +369,7 @@ export function AppLayout() {
             {(searchError || detectStatus) && (
               <div
                 role="status"
+                aria-live="polite"
                 className={`mt-2 rounded-2xl px-4 py-2 text-xs font-medium ${
                   searchError
                     ? "bg-red-50 text-red-800 border border-red-200"

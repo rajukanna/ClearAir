@@ -1,5 +1,6 @@
 """Google Gemini GenAI service for multilingual, India-specific environmental guidance."""
 
+import asyncio
 import hashlib
 import json
 from typing import Any
@@ -64,6 +65,14 @@ class GeminiAssistantService:
 
     def __init__(self) -> None:
         self._cache: TTLCache[dict[str, Any]] = TTLCache(max_size=256, default_ttl_seconds=600)
+        self._client: genai.Client | None = None
+        self._client_api_key: str = ""
+
+    def _get_client(self, api_key: str) -> genai.Client:
+        if self._client is None or self._client_api_key != api_key:
+            self._client = genai.Client(api_key=api_key)
+            self._client_api_key = api_key
+        return self._client
 
     def _build_cache_key(self, message: str, city_id: str, language: str, aqi_val: int | None, priority: str) -> str:
         raw = f"{message.strip().lower()}|{city_id}|{language}|{aqi_val}|{priority}"
@@ -201,12 +210,13 @@ Return ONLY valid JSON matching this schema:
             ensure_ascii=False,
         )
 
-        client = genai.Client(api_key=settings.gemini_api_key)
+        client = self._get_client(settings.gemini_api_key)
         models_to_try = [settings.gemini_model] + [m for m in _MODEL_CHAIN if m != settings.gemini_model]
 
         for model_name in models_to_try:
             try:
-                response = client.models.generate_content(
+                response = await asyncio.to_thread(
+                    client.models.generate_content,
                     model=model_name,
                     contents=user_prompt,
                     config=types.GenerateContentConfig(

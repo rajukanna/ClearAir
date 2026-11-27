@@ -221,8 +221,9 @@ export function SettingsPage() {
               <form onSubmit={handleSavePrefs} className="space-y-3 text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Home City</label>
+                    <label htmlFor="pref-city" className="block text-xs font-semibold text-slate-700 mb-1">Home City</label>
                     <select
+                      id="pref-city"
                       value={prefs.city_id}
                       onChange={(e) => setPrefs({ ...prefs, city_id: e.target.value })}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
@@ -235,8 +236,9 @@ export function SettingsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Language</label>
+                    <label htmlFor="pref-lang" className="block text-xs font-semibold text-slate-700 mb-1">Language</label>
                     <select
+                      id="pref-lang"
                       value={prefs.preferred_language}
                       onChange={(e) =>
                         setPrefs({ ...prefs, preferred_language: e.target.value as UserPreferences["preferred_language"] })
@@ -254,8 +256,9 @@ export function SettingsPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Locality</label>
+                    <label htmlFor="pref-locality" className="block text-xs font-semibold text-slate-700 mb-1">Locality</label>
                     <input
+                      id="pref-locality"
                       type="text"
                       value={prefs.locality}
                       onChange={(e) => setPrefs({ ...prefs, locality: e.target.value })}
@@ -264,8 +267,9 @@ export function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Monthly Budget (₹)</label>
+                    <label htmlFor="pref-budget" className="block text-xs font-semibold text-slate-700 mb-1">Monthly Budget (₹)</label>
                     <input
+                      id="pref-budget"
                       type="number"
                       min={0}
                       value={prefs.monthly_budget_inr}
@@ -286,6 +290,7 @@ export function SettingsPage() {
             </h2>
             <form onSubmit={handleAddLocation} className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
               <input
+                aria-label="Location label"
                 type="text"
                 required
                 placeholder="Label (e.g. Parents)"
@@ -294,6 +299,7 @@ export function SettingsPage() {
                 className="rounded-xl border border-slate-200 px-3 py-2"
               />
               <select
+                aria-label="Saved location city"
                 value={newLocCity}
                 onChange={(e) => setNewLocCity(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2"
@@ -305,6 +311,7 @@ export function SettingsPage() {
                 ))}
               </select>
               <input
+                aria-label="6-digit Indian PIN code"
                 type="text"
                 maxLength={6}
                 placeholder="PIN (6 digits)"
@@ -328,7 +335,7 @@ export function SettingsPage() {
                     type="button"
                     aria-label="Remove saved location"
                     onClick={() => api.deleteSavedLocation(loc.id).then(() => refreshSavedLocations())}
-                    className="text-slate-400 hover:text-red-600"
+                    className="text-slate-500 hover:text-red-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -345,8 +352,9 @@ export function SettingsPage() {
               <form onSubmit={handleSaveAlerts} className="space-y-3 text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">AQI Threshold</label>
+                    <label htmlFor="alert-aqi" className="block text-xs font-semibold text-slate-700 mb-1">AQI Threshold</label>
                     <input
+                      id="alert-aqi"
                       type="number"
                       min={50}
                       max={500}
@@ -356,8 +364,9 @@ export function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">PM2.5 Threshold (µg/m³)</label>
+                    <label htmlFor="alert-pm25" className="block text-xs font-semibold text-slate-700 mb-1">PM2.5 Threshold (µg/m³)</label>
                     <input
+                      id="alert-pm25"
                       type="number"
                       min={10}
                       max={500}

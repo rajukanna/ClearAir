@@ -15,7 +15,7 @@ from app.utils.indian_data import (
     find_city_by_query,
     find_nearest_city,
 )
-from app.utils.security import sanitize_text
+from app.utils.security import sanitize_required_text
 
 router = APIRouter(prefix="/locations", tags=["Indian Locations"])
 
@@ -137,7 +137,7 @@ def add_saved_location(
     loc = SavedLocation(
         user_id=current_user.id,
         city_id=payload.city_id,
-        label=sanitize_text(payload.label, 80),
+        label=sanitize_required_text(payload.label, "Label", min_length=1, max_length=80),
         pincode=payload.pincode,
     )
     db.add(loc)

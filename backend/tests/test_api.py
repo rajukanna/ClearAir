@@ -125,6 +125,13 @@ async def test_auth_unauthorized_and_dpdp_lifecycle(client: httpx.AsyncClient):
     )
     assert bad_pin.status_code == 422
 
+    bad_xss_label = await client.post(
+        "/api/v1/locations/saved",
+        json={"city_id": "hyderabad", "label": "<script>alert(1)</script>", "pincode": "500032"},
+        headers=headers,
+    )
+    assert bad_xss_label.status_code == 422
+
     good_loc = await client.post(
         "/api/v1/locations/saved",
         json={"city_id": "hyderabad", "label": "Home", "pincode": "500032"},

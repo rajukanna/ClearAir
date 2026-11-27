@@ -172,6 +172,7 @@ export function CommunityPage() {
             </select>
 
             <input
+              aria-label="Initiative title"
               type="text"
               required
               minLength={4}
@@ -182,6 +183,7 @@ export function CommunityPage() {
             />
 
             <textarea
+              aria-label="Initiative description"
               required
               minLength={10}
               rows={4}
@@ -266,6 +268,7 @@ export function CommunityPage() {
                       </button>
                     </div>
                     <input
+                      aria-label="Moderation report reason"
                       type="text"
                       required
                       minLength={5}

@@ -118,7 +118,8 @@ def log_sustainability_action(
 ) -> dict:
     co2_kg, unit = calculate_co2_avoided(payload.action_type, payload.quantity)
     date_ist = now_ist().strftime("%Y-%m-%d")
-    desc = sanitize_text(payload.description, 200) if payload.description else ACTION_FACTORS[payload.action_type]["label"]
+    cleaned_desc = sanitize_text(payload.description, 200) if payload.description else ""
+    desc = cleaned_desc or ACTION_FACTORS[payload.action_type]["label"]
 
     row = SustainabilityAction(
         user_id=current_user.id,
