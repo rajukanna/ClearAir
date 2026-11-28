@@ -114,3 +114,8 @@ if _STATIC_DIR is not None:
         if full_path and candidate.is_file() and candidate.is_relative_to(_STATIC_DIR.resolve()):
             return FileResponse(str(candidate))
         return FileResponse(str(_STATIC_DIR / "index.html"))
+else:
+    @app.get("/", include_in_schema=False)
+    def root_status() -> dict[str, str]:
+        """Return API readiness metadata when compiled frontend assets are not bundled."""
+        return {"service": "ClearAir AI India", "status": "ok", "health": "/api/v1/health"}
