@@ -2,7 +2,7 @@
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query
 
 from app.services.aqi_provider import aqi_service
 from app.services.weather_provider import weather_service
@@ -76,6 +76,6 @@ async def get_landing_city_previews() -> dict:
             "is_demo": data["is_demo"],
             "data_mode": data["data_mode"],
         }
-        for c, data in zip(cities, results)
+        for c, data in zip(cities, results, strict=True)
     ]
     return {"cities": items}

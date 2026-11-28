@@ -217,7 +217,7 @@ class AqiService:
         )[:limit]
         aqi_list = await asyncio.gather(*(self.get_city_aqi(other) for other in others))
         results = []
-        for other, aqi_data in zip(others, aqi_list):
+        for other, aqi_data in zip(others, aqi_list, strict=True):
             dist = round(haversine_km(city_data["lat"], city_data["lon"], other["lat"], other["lon"]), 0)
             results.append(
                 {

@@ -1,6 +1,6 @@
 """GenAI Environmental Assistant powered by Google Gemini (rate-limited)."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.config import get_settings

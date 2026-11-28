@@ -34,8 +34,8 @@ def get_current_user(
         )
     try:
         user_id = int(payload["sub"])
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject.")
+    except (TypeError, ValueError) as err:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject.") from err
 
     user = db.get(User, user_id)
     if not user:
