@@ -253,3 +253,12 @@ export interface AlertSettings {
   notify_community: boolean;
   browser_notifications_enabled: boolean;
 }
+
+export interface SavedChatMessage {
+  id: number;
+  city_id: string;
+  language: string;
+  role: string;
+  content: string;
+  created_display_ist: string;
+}

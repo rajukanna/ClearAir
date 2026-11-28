@@ -30,8 +30,33 @@ EXAMPLE_QUESTIONS: list[str] = [
 ]
 
 
+def _resolve_preferences(payload: AssistantQueryRequest, current_user: User | None) -> dict:
+    """Resolve guidance preferences from request overrides, stored profile, or defaults."""
+    if payload.preferences is not None:
+        return payload.preferences.model_dump()
+    if current_user and current_user.preferences:
+        prefs = current_user.preferences
+        return {
+            "household_size": prefs.household_size,
+            "commute_method": prefs.commute_method,
+            "work_schedule": prefs.work_schedule,
+            "lifestyle_mode": prefs.lifestyle_mode,
+            "monthly_budget_inr": prefs.monthly_budget_inr,
+            "priority": prefs.priority,
+        }
+    return {
+        "household_size": 4,
+        "commute_method": "metro",
+        "work_schedule": "9am-6pm",
+        "lifestyle_mode": "mixed",
+        "monthly_budget_inr": 2000,
+        "priority": "affordability",
+    }
+
+
 @router.get("/examples")
 def get_example_questions() -> dict:
+    """Return suggested India-specific air-quality prompt starters."""
     return {"examples": EXAMPLE_QUESTIONS}
 
 
@@ -43,31 +68,12 @@ async def ask_assistant(
     current_user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> AssistantStructuredResponse:
+    """Generate rate-limited, AQI-grounded multilingual guidance for a household question."""
     city_data = get_city_or_404(payload.city_id)
     clean_message = sanitize_required_text(payload.message, "Message", min_length=2, max_length=1500)
     aqi_data = await aqi_service.get_city_aqi(city_data)
     weather_data = await weather_service.get_weather(city_data)
-
-    pref_dict = {
-        "household_size": 4,
-        "commute_method": "metro",
-        "work_schedule": "9am-6pm",
-        "lifestyle_mode": "mixed",
-        "monthly_budget_inr": 2000,
-        "priority": "affordability",
-    }
-    if payload.preferences is not None:
-        pref_dict = payload.preferences.model_dump()
-    elif current_user and current_user.preferences:
-        p = current_user.preferences
-        pref_dict = {
-            "household_size": p.household_size,
-            "commute_method": p.commute_method,
-            "work_schedule": p.work_schedule,
-            "lifestyle_mode": p.lifestyle_mode,
-            "monthly_budget_inr": p.monthly_budget_inr,
-            "priority": p.priority,
-        }
+    pref_dict = _resolve_preferences(payload, current_user)
 
     result = await gemini_service.generate_guidance(
         message=clean_message,

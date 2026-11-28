@@ -1,23 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { Bot, History, Send, ShieldAlert, Trash2 } from "lucide-react";
+import { Bot, Send, ShieldAlert } from "lucide-react";
 import { AssistantPreferencesCard } from "@/components/assistant/AssistantPreferencesCard";
 import { AssistantResponseCard } from "@/components/assistant/AssistantResponseCard";
+import { SavedHistoryCard } from "@/components/assistant/SavedHistoryCard";
 import { Button, Card } from "@/components/ui/primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLocationContext } from "@/contexts/LocationContext";
 import { api } from "@/services/api";
-import { AssistantResponse } from "@/types";
+import { AssistantResponse, SavedChatMessage } from "@/types";
 import { getErrorMessage } from "@/utils/errors";
-
-interface SavedChatItem {
-  id: number;
-  city_id: string;
-  language: string;
-  role: string;
-  content: string;
-  created_display_ist: string;
-}
 
 /** Multilingual Gemini AI environmental assistant page. */
 export function AssistantPage() {
@@ -37,7 +29,7 @@ export function AssistantPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<Array<{ q: string; a: AssistantResponse }>>([]);
-  const [savedHistory, setSavedHistory] = useState<SavedChatItem[]>([]);
+  const [savedHistory, setSavedHistory] = useState<SavedChatMessage[]>([]);
 
   useEffect(() => {
     api
@@ -186,33 +178,7 @@ export function AssistantPage() {
           </div>
         )}
 
-        {savedHistory.length > 0 && (
-          <Card className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <History className="h-4 w-4 text-forest" /> Recent Saved Session History
-              </h2>
-              <button
-                type="button"
-                onClick={() => void handleClearHistory()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Clear History
-              </button>
-            </div>
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {savedHistory.map((m) => (
-                <div key={m.id} className="rounded-xl bg-slate-50 px-3 py-2 text-xs border border-slate-100">
-                  <div className="flex justify-between text-[10px] text-slate-500 mb-0.5">
-                    <span className="uppercase font-bold">{m.role}</span>
-                    <span>{m.created_display_ist}</span>
-                  </div>
-                  <p className="text-slate-800">{m.content}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
+        <SavedHistoryCard messages={savedHistory} onClearHistory={() => void handleClearHistory()} />
       </div>
     </div>
   );

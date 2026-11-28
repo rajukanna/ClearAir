@@ -60,10 +60,26 @@ _MODERATION_BLOCKLIST = ("spam", "scam", "http://", "https://bit.ly")
 
 
 def ensure_seed_community_posts(db: Session) -> None:
+    """Populate starter community posts when the database table is empty."""
     if db.query(CommunityPost).count() == 0:
         for item in _SEED_POSTS:
             db.add(CommunityPost(**item))
         db.commit()
+
+
+def _serialize_post(post: CommunityPost) -> dict:
+    """Serialize a CommunityPost ORM record into the public API response shape."""
+    return {
+        "id": post.id,
+        "city_id": post.city_id,
+        "city_name": CITY_BY_ID.get(post.city_id, {}).get("city", post.city_id),
+        "author_name": post.author_name,
+        "category": post.category,
+        "title": post.title,
+        "content": post.content,
+        "likes_count": post.likes_count,
+        "created_display_ist": format_ist_display(post.created_at),
+    }
 
 
 @router.get("/posts")
@@ -72,6 +88,7 @@ def list_community_posts(
     category: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> dict:
+    """List published Indian community initiatives filtered optionally by city or category."""
     ensure_seed_community_posts(db)
     query = db.query(CommunityPost).filter(CommunityPost.status == "published")
     if city_id and city_id != "all":
@@ -80,23 +97,7 @@ def list_community_posts(
         query = query.filter(CommunityPost.category == category)
 
     posts = query.order_by(CommunityPost.created_at.desc()).limit(50).all()
-    return {
-        "count": len(posts),
-        "posts": [
-            {
-                "id": p.id,
-                "city_id": p.city_id,
-                "city_name": CITY_BY_ID.get(p.city_id, {}).get("city", p.city_id),
-                "author_name": p.author_name,
-                "category": p.category,
-                "title": p.title,
-                "content": p.content,
-                "likes_count": p.likes_count,
-                "created_display_ist": format_ist_display(p.created_at),
-            }
-            for p in posts
-        ],
-    }
+    return {"count": len(posts), "posts": [_serialize_post(p) for p in posts]}
 
 
 @router.post("/posts", status_code=status.HTTP_201_CREATED)
@@ -105,6 +106,7 @@ def create_community_post(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    """Create a sanitized community clean-air drive post after automated moderation checks."""
     get_city_or_404(payload.city_id)
 
     clean_title = sanitize_required_text(payload.title, "Title", min_length=4, max_length=160)
@@ -129,22 +131,12 @@ def create_community_post(
     db.add(post)
     db.commit()
     db.refresh(post)
-
-    return {
-        "id": post.id,
-        "city_id": post.city_id,
-        "city_name": CITY_BY_ID[post.city_id]["city"],
-        "author_name": post.author_name,
-        "category": post.category,
-        "title": post.title,
-        "content": post.content,
-        "likes_count": post.likes_count,
-        "created_display_ist": format_ist_display(post.created_at),
-    }
+    return _serialize_post(post)
 
 
 @router.post("/posts/{post_id}/like")
 def like_community_post(post_id: int, db: Session = Depends(get_db)) -> dict:
+    """Increment the like counter on a published community post."""
     post = db.query(CommunityPost).filter(CommunityPost.id == post_id, CommunityPost.status == "published").first()
     if not post:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Community post not found.")

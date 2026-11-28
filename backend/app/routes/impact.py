@@ -30,8 +30,32 @@ def _compute_achievements(total_co2: float, action_count: int) -> list[dict]:
     return badges
 
 
+def _build_weekly_series(today, actions: list[SustainabilityAction]) -> list[dict]:
+    """Aggregate 7-day rolling CO2 savings keyed by IST date."""
+    daily_map: dict[str, float] = {(today - timedelta(days=i)).isoformat(): 0.0 for i in range(6, -1, -1)}
+    for action in actions:
+        if action.date_ist in daily_map:
+            daily_map[action.date_ist] = round(daily_map[action.date_ist] + action.co2_avoided_kg, 2)
+    return [{"date_ist": day, "co2_kg": value} for day, value in daily_map.items()]
+
+
+def _serialize_action(action: SustainabilityAction) -> dict:
+    """Serialize a logged SustainabilityAction record with its catalog display label."""
+    return {
+        "id": action.id,
+        "action_type": action.action_type,
+        "label": ACTION_FACTORS.get(action.action_type, {}).get("label", action.action_type),
+        "description": action.description,
+        "quantity": action.quantity,
+        "unit": action.unit,
+        "co2_avoided_kg": action.co2_avoided_kg,
+        "date_ist": action.date_ist,
+    }
+
+
 @router.get("/factors")
 def get_emission_factors() -> dict:
+    """Return emission-factor assumptions and scientific disclaimers."""
     return {
         "factors": ACTION_FACTORS,
         "scientific_disclaimer": IMPACT_SCIENTIFIC_DISCLAIMER,
@@ -43,6 +67,7 @@ def get_impact_summary(
     current_user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    """Return rolling weekly/monthly CO2 avoidance metrics and achievement status."""
     today = now_ist().date()
     week_start = (today - timedelta(days=6)).isoformat()
     month_start = today.replace(day=1).isoformat()
@@ -54,10 +79,7 @@ def get_impact_summary(
             "weekly_co2_avoided_kg": 0.0,
             "monthly_co2_avoided_kg": 0.0,
             "total_actions": 0,
-            "weekly_series": [
-                {"date_ist": (today - timedelta(days=i)).isoformat(), "co2_kg": 0.0}
-                for i in range(6, -1, -1)
-            ],
+            "weekly_series": _build_weekly_series(today, []),
             "achievements": _compute_achievements(0.0, 0),
             "recent_actions": [],
             "scientific_disclaimer": IMPACT_SCIENTIFIC_DISCLAIMER,
@@ -72,39 +94,15 @@ def get_impact_summary(
     )
 
     total_co2 = round(sum(a.co2_avoided_kg for a in actions), 2)
-    weekly_co2 = round(sum(a.co2_avoided_kg for a in actions if a.date_ist >= week_start), 2)
-    monthly_co2 = round(sum(a.co2_avoided_kg for a in actions if a.date_ist >= month_start), 2)
-
-    daily_map: dict[str, float] = {
-        (today - timedelta(days=i)).isoformat(): 0.0 for i in range(6, -1, -1)
-    }
-    for a in actions:
-        if a.date_ist in daily_map:
-            daily_map[a.date_ist] = round(daily_map[a.date_ist] + a.co2_avoided_kg, 2)
-
-    weekly_series = [{"date_ist": d, "co2_kg": v} for d, v in daily_map.items()]
-
     return {
         "authenticated": True,
         "total_co2_avoided_kg": total_co2,
-        "weekly_co2_avoided_kg": weekly_co2,
-        "monthly_co2_avoided_kg": monthly_co2,
+        "weekly_co2_avoided_kg": round(sum(a.co2_avoided_kg for a in actions if a.date_ist >= week_start), 2),
+        "monthly_co2_avoided_kg": round(sum(a.co2_avoided_kg for a in actions if a.date_ist >= month_start), 2),
         "total_actions": len(actions),
-        "weekly_series": weekly_series,
+        "weekly_series": _build_weekly_series(today, actions),
         "achievements": _compute_achievements(total_co2, len(actions)),
-        "recent_actions": [
-            {
-                "id": a.id,
-                "action_type": a.action_type,
-                "label": ACTION_FACTORS.get(a.action_type, {}).get("label", a.action_type),
-                "description": a.description,
-                "quantity": a.quantity,
-                "unit": a.unit,
-                "co2_avoided_kg": a.co2_avoided_kg,
-                "date_ist": a.date_ist,
-            }
-            for a in actions[:20]
-        ],
+        "recent_actions": [_serialize_action(a) for a in actions[:20]],
         "scientific_disclaimer": IMPACT_SCIENTIFIC_DISCLAIMER,
         "factors": ACTION_FACTORS,
     }

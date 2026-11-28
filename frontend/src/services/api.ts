@@ -10,6 +10,7 @@ import {
   IndoorSolution,
   NearbyCityAqi,
   PollutionAlert,
+  SavedChatMessage,
   SavedLocation,
   SeasonalInfo,
   TransportOption,
@@ -21,10 +22,12 @@ import {
 const API_BASE = "/api/v1";
 const TOKEN_KEY = "clearair_jwt_token";
 
+/** Read the persisted JWT bearer token from browser storage. */
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+/** Persist or clear the JWT bearer token in browser storage. */
 export function setStoredToken(token: string | null): void {
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
@@ -33,6 +36,7 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+/** Perform an authenticated JSON request against the ClearAir FastAPI backend. */
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -88,7 +92,7 @@ export const api = {
   // AQI & Weather
   getCityAqi: (cityId: string, refresh = false) =>
     request<{ air_quality: AirQualityData; weather: WeatherData; nearby_cities: NearbyCityAqi[] }>(
-      `/aqi/city/${cityId}?refresh=${refresh}`
+      `/aqi/city/${encodeURIComponent(cityId)}?refresh=${refresh}`
     ),
   getLandingPreview: () => request<{ cities: CityPreviewItem[] }>("/aqi/preview"),
   getSeasonalAwareness: () => request<{ seasons: SeasonalInfo[] }>("/aqi/seasonal"),
@@ -119,23 +123,17 @@ export const api = {
     preferences?: Partial<UserPreferences>;
   }) => request<AssistantResponse>("/assistant/ask", { method: "POST", body: JSON.stringify(body) }),
   getDailyInsight: (cityId: string, language: string) =>
-    request<AssistantResponse>(`/assistant/insights/${cityId}?language=${language}`),
-  getAssistantHistory: () =>
-    request<{
-      messages: Array<{
-        id: number;
-        city_id: string;
-        language: string;
-        role: string;
-        content: string;
-        created_display_ist: string;
-      }>;
-    }>("/assistant/history"),
+    request<AssistantResponse>(
+      `/assistant/insights/${encodeURIComponent(cityId)}?language=${encodeURIComponent(language)}`
+    ),
+  getAssistantHistory: () => request<{ messages: SavedChatMessage[] }>("/assistant/history"),
   clearAssistantHistory: () => request<{ cleared: boolean }>("/assistant/history", { method: "DELETE" }),
 
   // Daily Planner
   getDailyRoutine: (cityId: string, lifestyle: string) =>
-    request<DailyRoutineResponse>(`/planner/daily/${cityId}?lifestyle=${lifestyle}`),
+    request<DailyRoutineResponse>(
+      `/planner/daily/${encodeURIComponent(cityId)}?lifestyle=${encodeURIComponent(lifestyle)}`
+    ),
   toggleRoutineItem: (body: { item_key: string; period: string; completed: boolean; date_ist?: string }) =>
     request<{ item_key: string; completed: boolean }>("/planner/toggle", {
       method: "POST",
@@ -155,7 +153,7 @@ export const api = {
       aqi: number | null;
       baseline_assumptions: { availability_note: string; solo_petrol_car_g_per_km: number };
       options: TransportOption[];
-    }>(`/transport/city/${cityId}?distance_km=${distanceKm}`),
+    }>(`/transport/city/${encodeURIComponent(cityId)}?distance_km=${distanceKm}`),
 
   // Impact Tracker
   getImpactSummary: () => request<ImpactSummary>("/impact/summary"),
@@ -169,7 +167,9 @@ export const api = {
 
   // Community
   getCommunityPosts: (cityId = "all", category = "all") =>
-    request<{ posts: CommunityPost[] }>(`/community/posts?city_id=${cityId}&category=${category}`),
+    request<{ posts: CommunityPost[] }>(
+      `/community/posts?city_id=${encodeURIComponent(cityId)}&category=${encodeURIComponent(category)}`
+    ),
   createCommunityPost: (body: {
     city_id: string;
     category: string;
@@ -187,7 +187,7 @@ export const api = {
 
   // Alerts
   evaluateAlerts: (cityId: string) =>
-    request<{ alerts: PollutionAlert[]; settings: AlertSettings }>(`/alerts/evaluate/${cityId}`),
+    request<{ alerts: PollutionAlert[]; settings: AlertSettings }>(`/alerts/evaluate/${encodeURIComponent(cityId)}`),
   getAlertSettings: () => request<AlertSettings>("/alerts/settings"),
   updateAlertSettings: (body: AlertSettings) =>
     request<AlertSettings>("/alerts/settings", { method: "PUT", body: JSON.stringify(body) }),
