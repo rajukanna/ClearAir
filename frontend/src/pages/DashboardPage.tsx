@@ -10,7 +10,7 @@ import {
   CpcbLegendCard,
   DashboardStatusBanner,
   WeatherAndInsightGrid,
-} from "@/components/dashboard/DashboardSections";
+} from "@/components/dashboard";
 import { Button, Card, Skeleton } from "@/components/ui/primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";

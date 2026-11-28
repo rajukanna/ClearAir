@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { api } from "@/services/api";
 import { ImpactSummary } from "@/types";
+import { getErrorMessage } from "@/utils/errors";
 import { formatIndianNumber } from "@/utils/formatIndia";
 
 export function ImpactTrackerPage() {
@@ -43,7 +44,7 @@ export function ImpactTrackerPage() {
       setDescription("");
       await loadSummary();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not log action. Please sign in first.");
+      setError(getErrorMessage(err, "Could not log action. Please sign in first."));
     } finally {
       setSubmitting(false);
     }

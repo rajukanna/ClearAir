@@ -1,13 +1,18 @@
 """Weather provider abstraction with OpenWeather, Open-Meteo live fallback, and Demo Mode."""
 
+import logging
 import time
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
+
 from app.config import get_settings
 from app.utils.cache import TTLCache, get_http_client
 from app.utils.time_ist import format_ist_display, format_ist_iso, now_ist
+
+logger = logging.getLogger("clearair.weather")
 
 _WMO_WEATHER_MAP: dict[int, str] = {
     0: "Clear Sky",
@@ -73,7 +78,8 @@ class OpenWeatherProvider(BaseWeatherProvider):
                 "updated_at_ist": format_ist_iso(obs_dt),
                 "updated_display_ist": format_ist_display(obs_dt),
             }
-        except Exception:
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("OpenWeather unavailable for %s: %s", city_data["city"], exc)
             return None
 
 
@@ -109,7 +115,8 @@ class OpenMeteoWeatherProvider(BaseWeatherProvider):
                 "updated_at_ist": format_ist_iso(obs_dt),
                 "updated_display_ist": format_ist_display(obs_dt),
             }
-        except Exception:
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("Open-Meteo weather unavailable for %s: %s", city_data["city"], exc)
             return None
 
 

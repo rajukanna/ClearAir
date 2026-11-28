@@ -5,7 +5,8 @@ import {
   DpdpPrivacyCard,
   PreferencesCard,
   SavedLocationsCard,
-} from "@/components/settings/SettingsSections";
+} from "@/components/settings";
+import { getErrorMessage } from "@/utils/errors";
 import { Card } from "@/components/ui/primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -57,7 +58,7 @@ export function SettingsPage() {
       await refreshSavedLocations();
       setStatusMsg("Family/travel location saved.");
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Failed to save location.");
+      setAuthError(getErrorMessage(err, "Failed to save location."));
     }
   };
 

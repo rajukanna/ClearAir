@@ -23,6 +23,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useLocationContext } from "@/contexts/LocationContext";
 import { api } from "@/services/api";
 import { SupportedLanguageCode } from "@/types";
+import { getErrorMessage } from "@/utils/errors";
 import { getIstTodayDisplay } from "@/utils/formatIndia";
 
 /** Responsive application shell with desktop sidebar, mobile drawer, and top utility bar. */
@@ -69,7 +70,7 @@ export function AppLayout() {
         setSearchQuery("");
       }
     } catch (err) {
-      setSearchError(err instanceof Error ? err.message : "City or PIN not found");
+      setSearchError(getErrorMessage(err, "City or PIN not found"));
     }
   };
 
@@ -82,7 +83,7 @@ export function AppLayout() {
       setTimeout(() => setDetectStatus(null), 4000);
     } catch (err) {
       setDetectStatus(null);
-      setSearchError(err instanceof Error ? err.message : "Location access unavailable");
+      setSearchError(getErrorMessage(err, "Location access unavailable"));
     }
   };
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/services/api";
+import { getErrorMessage } from "@/utils/errors";
 import {
   AirQualityData,
   AssistantResponse,
@@ -40,7 +41,7 @@ export function useDashboardData(
         setNearby(aqiRes.nearby_cities);
         setAlerts(alertRes.alerts);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load air quality data.");
+        setError(getErrorMessage(err, "Failed to load air quality data."));
       } finally {
         setLoading(false);
       }

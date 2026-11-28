@@ -1,15 +1,20 @@
 """AQI provider abstraction prioritizing CPCB / NAMP, OpenAQ, Open-Meteo (CPCB converted), and Demo Mode."""
 
 import asyncio
+import logging
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any, Optional
+
+import httpx
 
 from app.config import get_settings
 from app.utils.cache import TTLCache, get_http_client
 from app.utils.cpcb import classify_cpcb_aqi, compute_cpcb_aqi
 from app.utils.indian_data import INDIAN_CITIES, haversine_km
 from app.utils.time_ist import compute_freshness_label, format_ist_display, format_ist_iso, now_ist
+
+logger = logging.getLogger("clearair.aqi")
 
 _POLLUTANT_UNITS: dict[str, str] = {
     "pm25": "µg/m³",
@@ -183,7 +188,8 @@ class CpcbGovInProvider(BaseAqiProvider):
                 is_demo=False,
                 updated_at=now_ist(),
             )
-        except Exception:
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("CPCB feed unavailable for %s: %s", city_data["city"], exc)
             return None
 
 
@@ -225,7 +231,8 @@ class OpenAqV3Provider(BaseAqiProvider):
                 is_demo=False,
                 updated_at=now_ist(),
             )
-        except Exception:
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("OpenAQ v3 unavailable for %s: %s", city_data["city"], exc)
             return None
 
 
@@ -259,7 +266,8 @@ class OpenMeteoCpcbProvider(BaseAqiProvider):
                 is_demo=False,
                 updated_at=now_ist(),
             )
-        except Exception:
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("Open-Meteo AQI unavailable for %s: %s", city_data["city"], exc)
             return None
 
 

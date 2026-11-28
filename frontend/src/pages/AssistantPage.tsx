@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Bot, History, Send, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { Bot, History, Send, ShieldAlert, Trash2 } from "lucide-react";
+import { AssistantPreferencesCard } from "@/components/assistant/AssistantPreferencesCard";
+import { AssistantResponseCard } from "@/components/assistant/AssistantResponseCard";
 import { Button, Card } from "@/components/ui/primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLocationContext } from "@/contexts/LocationContext";
 import { api } from "@/services/api";
 import { AssistantResponse } from "@/types";
-import { formatInr } from "@/utils/formatIndia";
+import { getErrorMessage } from "@/utils/errors";
 
 interface SavedChatItem {
   id: number;
@@ -17,6 +19,7 @@ interface SavedChatItem {
   created_display_ist: string;
 }
 
+/** Multilingual Gemini AI environmental assistant page. */
 export function AssistantPage() {
   const { selectedCityId } = useLocationContext();
   const { language, languages, t } = useLanguage();
@@ -44,14 +47,14 @@ export function AssistantPage() {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      api
-        .getAssistantHistory()
-        .then((res) => setSavedHistory(res.messages))
-        .catch(() => setSavedHistory([]));
-    } else {
+    if (!user) {
       setSavedHistory([]);
+      return;
     }
+    api
+      .getAssistantHistory()
+      .then((res) => setSavedHistory(res.messages))
+      .catch(() => setSavedHistory([]));
   }, [user]);
 
   const submitQuery = async (msgText: string) => {
@@ -77,7 +80,7 @@ export function AssistantPage() {
         api.getAssistantHistory().then((h) => setSavedHistory(h.messages)).catch(() => {});
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reach ClearAir AI Assistant.");
+      setError(getErrorMessage(err, "Failed to reach ClearAir AI Assistant."));
     } finally {
       setLoading(false);
     }
@@ -95,86 +98,19 @@ export function AssistantPage() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-12">
-      {/* Personalization & Example Prompts Panel */}
       <div className="lg:col-span-4 space-y-4">
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-mint-soft text-forest">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-slate-900">{t.askAiTitle}</h1>
-              <p className="text-xs text-slate-500">Responding in {languages[language].native}</p>
-            </div>
-          </div>
-
-          <div className="space-y-3 text-sm">
-            <div>
-              <label htmlFor="ai-priority" className="block text-xs font-semibold text-slate-700 mb-1">
-                Recommendation Priority
-              </label>
-              <select
-                id="ai-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as "affordability" | "convenience" | "impact")}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-              >
-                <option value="affordability">Affordability First (₹ Budget Friendly)</option>
-                <option value="convenience">Daily Convenience</option>
-                <option value="impact">Maximum Pollution &amp; Emission Impact</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="ai-household" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Household Size
-                </label>
-                <input
-                  id="ai-household"
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={householdSize}
-                  onChange={(e) => setHouseholdSize(Number(e.target.value) || 1)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="ai-budget" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Monthly Budget ({formatInr(budgetInr)})
-                </label>
-                <input
-                  id="ai-budget"
-                  type="number"
-                  min={0}
-                  step={500}
-                  value={budgetInr}
-                  onChange={(e) => setBudgetInr(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="ai-commute" className="block text-xs font-semibold text-slate-700 mb-1">
-                Primary Commute
-              </label>
-              <select
-                id="ai-commute"
-                value={commuteMethod}
-                onChange={(e) => setCommuteMethod(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-              >
-                <option value="metro">Metro / Local Train</option>
-                <option value="bus">Public / Electric Bus</option>
-                <option value="two_wheeler">Two-Wheeler</option>
-                <option value="car">Car / Carpool</option>
-                <option value="wfh">Work From Home</option>
-              </select>
-            </div>
-          </div>
-        </Card>
+        <AssistantPreferencesCard
+          title={t.askAiTitle}
+          languageNative={languages[language].native}
+          priority={priority}
+          householdSize={householdSize}
+          budgetInr={budgetInr}
+          commuteMethod={commuteMethod}
+          onChangePriority={setPriority}
+          onChangeHouseholdSize={setHouseholdSize}
+          onChangeBudgetInr={setBudgetInr}
+          onChangeCommuteMethod={setCommuteMethod}
+        />
 
         <Card className="p-5">
           <h2 className="text-sm font-bold text-slate-900 mb-3">Example Indian Questions</h2>
@@ -194,7 +130,6 @@ export function AssistantPage() {
         </Card>
       </div>
 
-      {/* Chat & Structured AI Recommendations */}
       <div className="lg:col-span-8 space-y-4">
         <Card className="p-5">
           <form onSubmit={handleFormSubmit} className="space-y-3">
@@ -241,41 +176,12 @@ export function AssistantPage() {
         ) : (
           <div className="space-y-4">
             {history.map((item, idx) => (
-              <Card key={idx} className="p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="font-bold text-slate-900 text-sm">&ldquo;{item.q}&rdquo;</div>
-                  <span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-[11px] font-semibold text-forest">
-                    CPCB AQI {item.a.aqi_context_used.aqi ?? "N/A"} ({item.a.aqi_context_used.data_mode}) •{" "}
-                    {item.a.is_fallback ? "Offline Fallback" : item.a.model_used}
-                  </span>
-                </div>
-
-                <p className="text-sm text-slate-800 leading-relaxed">{item.a.summary}</p>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
-                    <div className="text-xs font-bold uppercase text-forest mb-1">{t.outdoorGuidance}</div>
-                    <p className="text-xs text-slate-700 leading-relaxed">{item.a.outdoor_advice}</p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
-                    <div className="text-xs font-bold uppercase text-skyaccent mb-1">Commute &amp; Exposure Tip</div>
-                    <p className="text-xs text-slate-700 leading-relaxed">{item.a.commute_tip}</p>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-xs font-bold uppercase text-slate-600 mb-2">Recommended Household Actions</div>
-                  <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
-                    {item.a.indoor_actions.map((act, i) => (
-                      <li key={i}>{act}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="rounded-xl bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950 border border-amber-200/70">
-                  {item.a.health_caution}
-                </div>
-              </Card>
+              <AssistantResponseCard
+                key={idx}
+                question={item.q}
+                response={item.a}
+                outdoorLabel={t.outdoorGuidance}
+              />
             ))}
           </div>
         )}
