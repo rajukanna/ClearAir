@@ -11,6 +11,32 @@ from app.utils.cpcb import classify_cpcb_aqi, compute_cpcb_aqi
 from app.utils.indian_data import INDIAN_CITIES, haversine_km
 from app.utils.time_ist import compute_freshness_label, format_ist_display, format_ist_iso, now_ist
 
+_POLLUTANT_UNITS: dict[str, str] = {
+    "pm25": "µg/m³",
+    "pm10": "µg/m³",
+    "no2": "µg/m³",
+    "so2": "µg/m³",
+    "co": "mg/m³",
+    "o3": "µg/m³",
+    "nh3": "µg/m³",
+}
+
+_CPCB_KEY_ALIAS: dict[str, str] = {
+    "PM2.5": "pm25",
+    "PM10": "pm10",
+    "NO2": "no2",
+    "SO2": "so2",
+    "CO": "co",
+    "OZONE": "o3",
+    "O3": "o3",
+    "NH3": "nh3",
+}
+
+
+def _empty_pollutants() -> dict[str, Optional[float]]:
+    """Return an empty pollutant map initialized to None for all tracked CPCB species."""
+    return {key: None for key in _POLLUTANT_UNITS}
+
 
 def _build_aqi_payload(
     *,
@@ -23,13 +49,17 @@ def _build_aqi_payload(
     updated_at: datetime,
     official_aqi_override: Optional[int] = None,
 ) -> dict[str, Any]:
+    """Assemble a normalized CPCB AQI response payload with freshness and unavailable-sensor metadata."""
     computed_aqi, prominent, sub_indices = compute_cpcb_aqi(pollutants)
     aqi_value = official_aqi_override if official_aqi_override is not None else computed_aqi
     cat = classify_cpcb_aqi(aqi_value)
     freshness, age_minutes = compute_freshness_label(updated_at)
 
-    all_keys = ["pm25", "pm10", "no2", "so2", "co", "o3", "nh3"]
-    unavailable = [k.upper() for k in all_keys if pollutants.get(k) is None]
+    unavailable = [k.upper() for k in _POLLUTANT_UNITS if pollutants.get(k) is None]
+    pollutant_details = {
+        key: {"value": pollutants.get(key), "unit": unit, "sub_index": sub_indices.get(key)}
+        for key, unit in _POLLUTANT_UNITS.items()
+    }
 
     return {
         "city_id": city_data["id"],
@@ -45,15 +75,7 @@ def _build_aqi_payload(
         "color_token": cat.color_token,
         "advisory": cat.advisory,
         "prominent_pollutant": prominent.upper() if prominent else None,
-        "pollutants": {
-            "pm25": {"value": pollutants.get("pm25"), "unit": "µg/m³", "sub_index": sub_indices.get("pm25")},
-            "pm10": {"value": pollutants.get("pm10"), "unit": "µg/m³", "sub_index": sub_indices.get("pm10")},
-            "no2": {"value": pollutants.get("no2"), "unit": "µg/m³", "sub_index": sub_indices.get("no2")},
-            "so2": {"value": pollutants.get("so2"), "unit": "µg/m³", "sub_index": sub_indices.get("so2")},
-            "co": {"value": pollutants.get("co"), "unit": "mg/m³", "sub_index": sub_indices.get("co")},
-            "o3": {"value": pollutants.get("o3"), "unit": "µg/m³", "sub_index": sub_indices.get("o3")},
-            "nh3": {"value": pollutants.get("nh3"), "unit": "µg/m³", "sub_index": sub_indices.get("nh3")},
-        },
+        "pollutants": pollutant_details,
         "unavailable_pollutants": unavailable,
         "station_name": station_name,
         "source": source_name,
@@ -66,7 +88,65 @@ def _build_aqi_payload(
     }
 
 
+def _parse_cpcb_records(records: list[dict[str, Any]], fallback_station: str) -> tuple[str, dict[str, Optional[float]]] | None:
+    """Extract pollutant averages for the primary station from data.gov.in CPCB records."""
+    if not records:
+        return None
+    station_name = str(records[0].get("station") or fallback_station)
+    pollutants = _empty_pollutants()
+    for rec in records:
+        if rec.get("station") != station_name:
+            continue
+        pid = _CPCB_KEY_ALIAS.get(str(rec.get("pollutant_id", "")).upper())
+        if not pid:
+            continue
+        try:
+            pollutants[pid] = round(float(rec["pollutant_avg"]), 2)
+        except (KeyError, TypeError, ValueError):
+            continue
+    if all(v is None for v in pollutants.values()):
+        return None
+    return station_name, pollutants
+
+
+def _parse_openaq_latest(loc: dict[str, Any], latest_results: list[dict[str, Any]]) -> dict[str, Optional[float]] | None:
+    """Map OpenAQ v3 sensor readings onto tracked pollutant keys."""
+    sensors = {s["id"]: s.get("parameter", {}).get("name") for s in loc.get("sensors", [])}
+    pollutants = _empty_pollutants()
+    for item in latest_results:
+        pname = sensors.get(item.get("sensorsId"))
+        val = item.get("value")
+        if pname in pollutants and isinstance(val, (int, float)) and val >= 0:
+            pollutants[pname] = round(float(val), 2)
+    return None if all(v is None for v in pollutants.values()) else pollutants
+
+
+def _parse_open_meteo_current(cur: dict[str, Any]) -> dict[str, Optional[float]] | None:
+    """Convert Open-Meteo CAMS current pollutant concentrations into CPCB-compatible units."""
+    if cur.get("pm2_5") is None and cur.get("pm10") is None:
+        return None
+    co_ug = cur.get("carbon_monoxide")
+    field_map = {
+        "pm25": "pm2_5",
+        "pm10": "pm10",
+        "no2": "nitrogen_dioxide",
+        "so2": "sulphur_dioxide",
+        "o3": "ozone",
+    }
+    pollutants = _empty_pollutants()
+    for target, source_key in field_map.items():
+        val = cur.get(source_key)
+        if val is not None:
+            pollutants[target] = round(float(val), 1)
+    # Open-Meteo CO is in ug/m3; CPCB CO breakpoint uses mg/m3 (divide by 1000).
+    if co_ug is not None:
+        pollutants["co"] = round(float(co_ug) / 1000.0, 2)
+    return pollutants
+
+
 class BaseAqiProvider(ABC):
+    """Abstract interface for Indian AQI data providers."""
+
     @abstractmethod
     async def fetch_city_aqi(self, city_data: dict[str, Any]) -> dict[str, Any] | None:
         """Fetch city air quality data or return None if unavailable."""
@@ -87,39 +167,16 @@ class CpcbGovInProvider(BaseAqiProvider):
             "limit": 20,
         }
         try:
-            client = get_http_client()
-            resp = await client.get(url, params=params)
+            resp = await get_http_client().get(url, params=params)
             if resp.status_code != 200:
                 return None
-            records = resp.json().get("records", [])
-            if not records:
+            parsed = _parse_cpcb_records(resp.json().get("records", []), city_data["cpcb_station"])
+            if parsed is None:
                 return None
-
-            pollutant_map: dict[str, Optional[float]] = {
-                "pm25": None, "pm10": None, "no2": None, "so2": None, "co": None, "o3": None, "nh3": None
-            }
-            station_name = records[0].get("station", city_data["cpcb_station"])
-            key_alias = {
-                "PM2.5": "pm25", "PM10": "pm10", "NO2": "no2",
-                "SO2": "so2", "CO": "co", "OZONE": "o3", "O3": "o3", "NH3": "nh3",
-            }
-            for rec in records:
-                if rec.get("station") != station_name:
-                    continue
-                pid = key_alias.get(str(rec.get("pollutant_id", "")).upper())
-                if pid:
-                    try:
-                        val = float(rec.get("pollutant_avg"))
-                        pollutant_map[pid] = round(val, 2)
-                    except (TypeError, ValueError):
-                        pass
-
-            if all(v is None for v in pollutant_map.values()):
-                return None
-
+            station_name, pollutants = parsed
             return _build_aqi_payload(
                 city_data=city_data,
-                pollutants=pollutant_map,
+                pollutants=pollutants,
                 station_name=f"{station_name} (CPCB)",
                 source_name="CPCB / data.gov.in Official Feed",
                 aqi_scale_label="CPCB National AQI (India NAQI)",
@@ -139,11 +196,7 @@ class OpenAqV3Provider(BaseAqiProvider):
             return None
         headers = {"X-API-Key": settings.openaq_api_key}
         url = "https://api.openaq.org/v3/locations"
-        params = {
-            "coordinates": f"{city_data['lat']},{city_data['lon']}",
-            "radius": 25000,
-            "limit": 3,
-        }
+        params = {"coordinates": f"{city_data['lat']},{city_data['lon']}", "radius": 25000, "limit": 3}
         try:
             client = get_http_client()
             resp = await client.get(url, params=params, headers=headers)
@@ -153,24 +206,16 @@ class OpenAqV3Provider(BaseAqiProvider):
             if not results:
                 return None
             loc = results[0]
-            loc_id = loc.get("id")
-            station_name = loc.get("name") or city_data["cpcb_station"]
-            latest_resp = await client.get(f"https://api.openaq.org/v3/locations/{loc_id}/latest", headers=headers)
+            latest_resp = await client.get(
+                f"https://api.openaq.org/v3/locations/{loc.get('id')}/latest",
+                headers=headers,
+            )
             if latest_resp.status_code != 200:
                 return None
-            sensors = {s["id"]: s.get("parameter", {}).get("name") for s in loc.get("sensors", [])}
-            pollutants: dict[str, Optional[float]] = {
-                "pm25": None, "pm10": None, "no2": None, "so2": None, "co": None, "o3": None, "nh3": None
-            }
-            for item in latest_resp.json().get("results", []):
-                pname = sensors.get(item.get("sensorsId"))
-                val = item.get("value")
-                if pname in pollutants and isinstance(val, (int, float)) and val >= 0:
-                    pollutants[pname] = round(float(val), 2)
-
-            if all(v is None for v in pollutants.values()):
+            pollutants = _parse_openaq_latest(loc, latest_resp.json().get("results", []))
+            if pollutants is None:
                 return None
-
+            station_name = loc.get("name") or city_data["cpcb_station"]
             return _build_aqi_payload(
                 city_data=city_data,
                 pollutants=pollutants,
@@ -199,28 +244,12 @@ class OpenMeteoCpcbProvider(BaseAqiProvider):
             "timezone": "Asia/Kolkata",
         }
         try:
-            client = get_http_client()
-            resp = await client.get(url, params=params)
+            resp = await get_http_client().get(url, params=params)
             if resp.status_code != 200:
                 return None
-            cur = resp.json().get("current", {})
-            if cur.get("pm2_5") is None and cur.get("pm10") is None:
+            pollutants = _parse_open_meteo_current(resp.json().get("current", {}))
+            if pollutants is None:
                 return None
-
-            # Open-Meteo CO is in ug/m3; CPCB CO breakpoint uses mg/m3 (divide by 1000)
-            co_ug = cur.get("carbon_monoxide")
-            co_mg = round(float(co_ug) / 1000.0, 2) if co_ug is not None else None
-
-            pollutants: dict[str, Optional[float]] = {
-                "pm25": round(float(cur["pm2_5"]), 1) if cur.get("pm2_5") is not None else None,
-                "pm10": round(float(cur["pm10"]), 1) if cur.get("pm10") is not None else None,
-                "no2": round(float(cur["nitrogen_dioxide"]), 1) if cur.get("nitrogen_dioxide") is not None else None,
-                "so2": round(float(cur["sulphur_dioxide"]), 1) if cur.get("sulphur_dioxide") is not None else None,
-                "co": co_mg,
-                "o3": round(float(cur["ozone"]), 1) if cur.get("ozone") is not None else None,
-                "nh3": None,  # Explicitly unavailable from Open-Meteo CAMS
-            }
-
             return _build_aqi_payload(
                 city_data=city_data,
                 pollutants=pollutants,
@@ -238,10 +267,9 @@ class DemoAqiProvider(BaseAqiProvider):
     """Transparent fallback provider when live external AQI APIs are unavailable."""
 
     async def fetch_city_aqi(self, city_data: dict[str, Any]) -> dict[str, Any]:
-        pollutants = dict(city_data["demo_pollutants"])
         return _build_aqi_payload(
             city_data=city_data,
-            pollutants=pollutants,
+            pollutants=dict(city_data["demo_pollutants"]),
             station_name=f"{city_data['cpcb_station']} [DEMO]",
             source_name="Demo Mode (Illustrative CPCB Baseline — Live feed unavailable)",
             aqi_scale_label="CPCB National AQI (Illustrative Demo Data)",
@@ -263,6 +291,7 @@ class AqiService:
         self._demo_provider = DemoAqiProvider()
 
     async def get_city_aqi(self, city_data: dict[str, Any], force_refresh: bool = False) -> dict[str, Any]:
+        """Fetch city AQI from the highest-priority available provider, falling back to Demo Mode."""
         settings = get_settings()
         city_id = city_data["id"]
         if not force_refresh:
@@ -276,7 +305,6 @@ class AqiService:
                 self._cache.set(city_id, result)
                 return result
 
-        # Transparent Demo fallback (not cached so live feed retries on next call)
         return await self._demo_provider.fetch_city_aqi(city_data)
 
     async def get_nearby_aqi(self, city_data: dict[str, Any], limit: int = 4) -> list[dict[str, Any]]:

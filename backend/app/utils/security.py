@@ -70,8 +70,9 @@ def sanitize_required_text(value: str, field_name: str, min_length: int = 1, max
 
     cleaned = sanitize_text(value, max_length=max_length)
     if len(cleaned) < min_length:
+        code_422 = getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=code_422,
             detail=f"{field_name} must contain at least {min_length} valid characters.",
         )
     return cleaned

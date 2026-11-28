@@ -12,33 +12,57 @@ LIFESTYLE_LABELS: dict[str, str] = {
     "outdoor_worker": "Outdoor Workers",
 }
 
+_MORNING_COMMUTE_TIPS: dict[str, tuple[str, str]] = {
+    "school": (
+        "Ensure school bag includes a clean N95/cloth mask and water bottle; avoid waiting near idling school buses.",
+        "Walk or cycle to school via shaded residential lanes when traffic is light.",
+    ),
+    "college": (
+        "Take metro/campus shuttle or carpool; skip early-morning track runs outdoors if smog is dense.",
+        "Prefer metro/bus or cycling for morning classes.",
+    ),
+    "office": (
+        "Leave slightly off-peak or take Metro/AC electric bus with closed windows to cut roadside PM2.5 exposure.",
+        "Combine metro/bus with a brisk 10-minute morning walk.",
+    ),
+    "wfh": (
+        "Do a 20-minute indoor yoga/stretching session instead of outdoor jogging.",
+        "Take a 20-minute morning walk before starting desk work.",
+    ),
+    "senior": (
+        "Wait until mid-morning sun disperses ground smog before stepping out; practice gentle indoor pranayama.",
+        "Enjoy an early morning park walk before traffic builds up.",
+    ),
+    "homemaker": (
+        "Switch on kitchen exhaust/open kitchen window before morning tadka/tea; wet-mop floors instead of dry-brooming.",
+        "Switch on kitchen exhaust/open kitchen window before morning tadka/tea; wet-mop floors instead of dry-brooming.",
+    ),
+    "outdoor_worker": (
+        "Wear a well-fitted N95/FFP2 respirator during morning rush hours and take shaded hydration breaks.",
+        "Stay hydrated and work on windward side of dusty work zones where possible.",
+    ),
+}
 
-def generate_daily_routine(
+
+def _morning_commute_tip(lifestyle_role: str, high_pollution: bool) -> str:
+    pair = _MORNING_COMMUTE_TIPS.get(lifestyle_role)
+    if not pair:
+        return "Check local CPCB AQI before stepping out."
+    return pair[0] if high_pollution else pair[1]
+
+
+def _build_routine_items(
     *,
     city_name: str,
     aqi: int | None,
     category: str,
-    lifestyle_role: str,
-    completed_keys: set[str],
-) -> dict[str, Any]:
-    """Build Morning, Afternoon, Evening, and Night routine cards adapted to AQI and role."""
-    high_pollution = aqi is not None and aqi >= 201
-    moderate_pollution = aqi is not None and 101 <= aqi < 201
-    role_label = LIFESTYLE_LABELS.get(lifestyle_role, "Office Employees")
-
-    # Role-specific morning commute / activity adjustments
-    morning_commute = {
-        "school": "Ensure school bag includes a clean N95/cloth mask and water bottle; avoid waiting near idling school buses." if high_pollution else "Walk or cycle to school via shaded residential lanes when traffic is light.",
-        "college": "Take metro/campus shuttle or carpool; skip early-morning track runs outdoors if smog is dense." if high_pollution else "Prefer metro/bus or cycling for morning classes.",
-        "office": "Leave slightly off-peak or take Metro/AC electric bus with closed windows to cut roadside PM2.5 exposure." if high_pollution else "Combine metro/bus with a brisk 10-minute morning walk.",
-        "wfh": "Do a 20-minute indoor yoga/stretching session instead of outdoor jogging." if high_pollution else "Take a 20-minute morning walk before starting desk work.",
-        "senior": "Wait until mid-morning sun disperses ground smog before stepping out; practice gentle indoor pranayama." if high_pollution else "Enjoy an early morning park walk before traffic builds up.",
-        "homemaker": "Switch on kitchen exhaust/open kitchen window before morning tadka/tea; wet-mop floors instead of dry-brooming.",
-        "outdoor_worker": "Wear a well-fitted N95/FFP2 respirator during morning rush hours and take shaded hydration breaks." if high_pollution else "Stay hydrated and work on windward side of dusty work zones where possible.",
-    }.get(lifestyle_role, "Check local CPCB AQI before stepping out.")
-
-    items: list[dict[str, Any]] = [
-        # Morning
+    role_label: str,
+    morning_commute: str,
+    high_pollution: bool,
+    moderate_pollution: bool,
+) -> list[dict[str, Any]]:
+    """Construct the eight Morning/Afternoon/Evening/Night clean-air routine items."""
+    return [
         {
             "item_key": "morning_aqi_check",
             "period": "Morning",
@@ -53,7 +77,6 @@ def generate_daily_routine(
             "detail": morning_commute,
             "affordability": "Free – Low Cost",
         },
-        # Afternoon
         {
             "item_key": "afternoon_ventilation",
             "period": "Afternoon",
@@ -72,7 +95,6 @@ def generate_daily_routine(
             "detail": "Set AC to 24–26°C with clean mesh filters, use LED/natural daylight, and group errands onto one public transit trip.",
             "affordability": "Free (Saves ₹)",
         },
-        # Evening
         {
             "item_key": "evening_outdoor_transit",
             "period": "Evening",
@@ -91,7 +113,6 @@ def generate_daily_routine(
             "detail": "Segregate dry recyclables and wet kitchen compost; never burn dry leaves, plastic, or garden waste.",
             "affordability": "Free",
         },
-        # Night
         {
             "item_key": "night_dust_control",
             "period": "Night",
@@ -112,6 +133,30 @@ def generate_daily_routine(
         },
     ]
 
+
+def generate_daily_routine(
+    *,
+    city_name: str,
+    aqi: int | None,
+    category: str,
+    lifestyle_role: str,
+    completed_keys: set[str],
+) -> dict[str, Any]:
+    """Build Morning, Afternoon, Evening, and Night routine cards adapted to AQI and role."""
+    high_pollution = aqi is not None and aqi >= 201
+    moderate_pollution = aqi is not None and 101 <= aqi < 201
+    role_label = LIFESTYLE_LABELS.get(lifestyle_role, "Office Employees")
+    morning_commute = _morning_commute_tip(lifestyle_role, high_pollution)
+
+    items = _build_routine_items(
+        city_name=city_name,
+        aqi=aqi,
+        category=category,
+        role_label=role_label,
+        morning_commute=morning_commute,
+        high_pollution=high_pollution,
+        moderate_pollution=moderate_pollution,
+    )
     for item in items:
         item["completed"] = item["item_key"] in completed_keys
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import {
   Bell,
   Bot,
@@ -8,8 +8,6 @@ import {
   Globe,
   Home,
   Leaf,
-  LogIn,
-  LogOut,
   MapPin,
   Menu,
   Search,
@@ -17,9 +15,9 @@ import {
   ShieldCheck,
   TrendingUp,
   Users,
-  Wind,
   X,
 } from "lucide-react";
+import { BrandMark, SidebarAuthAction, SidebarNavItem, SidebarNavLinks } from "@/components/SidebarNav";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLocationContext } from "@/contexts/LocationContext";
@@ -27,6 +25,7 @@ import { api } from "@/services/api";
 import { SupportedLanguageCode } from "@/types";
 import { getIstTodayDisplay } from "@/utils/formatIndia";
 
+/** Responsive application shell with desktop sidebar, mobile drawer, and top utility bar. */
 export function AppLayout() {
   const { user, logout } = useAuth();
   const { language, setLanguage, t, languages } = useLanguage();
@@ -47,7 +46,7 @@ export function AppLayout() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
 
-  const navItems = [
+  const navItems: SidebarNavItem[] = [
     { to: "/dashboard", label: t.navDashboard, icon: Home },
     { to: "/assistant", label: t.navAssistant, icon: Bot },
     { to: "/planner", label: t.navPlanner, icon: CalendarCheck2 },
@@ -99,7 +98,7 @@ export function AppLayout() {
       </a>
 
       <div className="mx-auto flex max-w-[1440px] min-h-[calc(100vh-2.5rem)] rounded-none sm:rounded-[32px] bg-[#F4F6F5] shadow-xl overflow-hidden border border-white/60">
-        {/* Desktop Dark Slate-Forest Sidebar (matching reference aesthetic) */}
+        {/* Desktop Dark Slate-Forest Sidebar */}
         <aside
           aria-label="Primary Navigation"
           className="hidden lg:flex lg:w-64 lg:flex-col justify-between bg-[#1B2220] text-slate-100 p-5 shrink-0"
@@ -110,16 +109,9 @@ export function AppLayout() {
               onClick={() => navigate("/")}
               className="flex items-center gap-2.5 mb-6 text-left w-full rounded-xl p-1 hover:bg-white/5"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#BBE85D] text-slate-950">
-                <Wind className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="text-base font-bold tracking-tight text-white">ClearAir AI</div>
-                <div className="text-[11px] font-medium text-[#BBE85D]">India Edition</div>
-              </div>
+              <BrandMark />
             </button>
 
-            {/* User / Household Card */}
             <div className="mb-6 rounded-2xl bg-white/5 p-3.5 text-center border border-white/10">
               <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-forest text-white font-bold text-sm">
                 {user ? user.full_name.slice(0, 2).toUpperCase() : "IN"}
@@ -132,49 +124,15 @@ export function AppLayout() {
               </div>
             </div>
 
-            <nav className="space-y-1.5">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
-                        isActive
-                          ? "bg-[#BBE85D] text-slate-950 font-semibold shadow-sm"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
+            <SidebarNavLinks items={navItems} />
           </div>
 
           <div className="pt-4 border-t border-white/10">
-            {user ? (
-              <button
-                type="button"
-                onClick={logout}
-                className="flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Sign Out</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate("/settings")}
-                className="flex w-full items-center gap-2.5 rounded-full bg-white/10 px-4 py-2.5 text-sm text-white hover:bg-white/20"
-              >
-                <LogIn className="h-4 w-4 text-[#BBE85D]" aria-hidden="true" />
-                <span>Sign In / Register</span>
-              </button>
-            )}
+            <SidebarAuthAction
+              isAuthenticated={Boolean(user)}
+              onSignOut={logout}
+              onSignIn={() => navigate("/settings")}
+            />
           </div>
         </aside>
 
@@ -194,12 +152,7 @@ export function AppLayout() {
             <div className="relative z-10 w-72 bg-[#1B2220] text-white p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#BBE85D] text-slate-950">
-                      <Wind className="h-4 w-4" />
-                    </div>
-                    <span className="font-bold">ClearAir AI India</span>
-                  </div>
+                  <BrandMark compact />
                   <button
                     type="button"
                     aria-label="Close navigation menu"
@@ -209,57 +162,26 @@ export function AppLayout() {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <nav className="space-y-1.5">
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={({ isActive }) =>
-                          `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium ${
-                            isActive ? "bg-[#BBE85D] text-slate-950 font-semibold" : "text-slate-300 hover:bg-white/10"
-                          }`
-                        }
-                      >
-                        <Icon className="h-4 w-4" />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </nav>
+                <SidebarNavLinks items={navItems} onNavigate={() => setMobileMenuOpen(false)} />
               </div>
-              {user ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    logout();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 rounded-full px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
-                >
-                  <LogOut className="h-4 w-4" /> Sign Out
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate("/settings");
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm text-white"
-                >
-                  <LogIn className="h-4 w-4 text-[#BBE85D]" /> Sign In / Register
-                </button>
-              )}
+
+              <SidebarAuthAction
+                isAuthenticated={Boolean(user)}
+                onSignOut={() => {
+                  logout();
+                  setMobileMenuOpen(false);
+                }}
+                onSignIn={() => {
+                  navigate("/settings");
+                  setMobileMenuOpen(false);
+                }}
+              />
             </div>
           </div>
         )}
 
         {/* Main Workspace */}
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Top Utility Pill Bar (matching UI reference) */}
           <header className="p-3 sm:p-5 pb-0">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white px-4 py-3 border border-slate-200/80 shadow-sm">
               <div className="flex items-center gap-2 flex-1 min-w-[220px]">
@@ -305,7 +227,6 @@ export function AppLayout() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* City quick selector */}
                 <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800">
                   <MapPin className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
                   <label htmlFor="top-city-select" className="sr-only">
@@ -329,12 +250,10 @@ export function AppLayout() {
                   </select>
                 </div>
 
-                {/* IST Date Pill */}
                 <div className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
                   <span>{getIstTodayDisplay()} (IST)</span>
                 </div>
 
-                {/* Language Selector Pill */}
                 <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800">
                   <Globe className="h-3.5 w-3.5 text-skyaccent" aria-hidden="true" />
                   <label htmlFor="language-select" className="sr-only">
@@ -354,7 +273,6 @@ export function AppLayout() {
                   </select>
                 </div>
 
-                {/* Alerts shortcut */}
                 <button
                   type="button"
                   aria-label="Notification & Alert Settings"
